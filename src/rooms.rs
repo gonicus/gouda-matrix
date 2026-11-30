@@ -156,6 +156,7 @@ impl RoomsManager {
             pinned_messages,
             read_marker,
             conference_url,
+            low_priority: room.is_low_priority(),
         })
     }
 }
