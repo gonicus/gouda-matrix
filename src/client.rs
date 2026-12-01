@@ -1588,6 +1588,7 @@ impl MatrixClientInner {
             avatar_path,
             is_favorite,
             conference_url,
+            low_priority,
         } = request;
 
         let session = self.session()?;
@@ -1631,6 +1632,11 @@ impl MatrixClientInner {
         if let Some(conference_url) = conference_url {
             rooms::set_conference_url(&room, conference_url.clone()).await?;
             response = response.change_conference_url(conference_url);
+        }
+
+        if let Some(low_priority) = low_priority {
+            room.set_is_low_priority(low_priority, None).await?;
+            response = response.change_low_priority(low_priority);
         }
 
         Ok(response.to_proto())

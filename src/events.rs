@@ -1291,9 +1291,11 @@ impl EventExecutor {
 
     async fn exec_tag_event(&mut self, room: Room, event: TagEvent) {
         let is_favourite = event.content.tags.get(&TagName::Favorite);
+        let is_low_priority = event.content.tags.get(&TagName::LowPriority);
 
         let proto = RoomChangeEventBuilder::new(room.room_id().to_string())
             .change_is_favourite(is_favourite.is_some())
+            .change_low_priority(is_low_priority.is_some())
             .to_proto();
 
         self.ctx
