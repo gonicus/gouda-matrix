@@ -35,7 +35,8 @@ use matrix_sdk::ruma::events::room::power_levels::OriginalSyncRoomPowerLevelsEve
 use matrix_sdk::ruma::events::room::redaction::OriginalSyncRoomRedactionEvent;
 use matrix_sdk::ruma::events::tag::{TagEvent, TagName};
 use matrix_sdk::ruma::events::{
-    AnyEphemeralRoomEventContent, AnyMessageLikeEvent, AnySyncMessageLikeEvent, AnySyncTimelineEvent, AnyTimelineEvent, RoomAccountDataEventContent, SyncStateEvent,
+    AnyEphemeralRoomEventContent, AnyMessageLikeEvent, AnySyncMessageLikeEvent,
+    AnySyncTimelineEvent, AnyTimelineEvent, SyncStateEvent,
 };
 use matrix_sdk::sync::JoinedRoomUpdate;
 use matrix_sdk::{Client, Room, RoomState};
