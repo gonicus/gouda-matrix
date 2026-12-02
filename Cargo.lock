@@ -1405,8 +1405,8 @@ dependencies = [
 
 [[package]]
 name = "gouda_core"
-version = "0.16.0"
-source = "git+https://github.com/gonicus/gouda-core-rs.git?tag=v0.16.0#c7986abfe1a2828a7d8ab35f5effdf5daa973604"
+version = "0.18.0"
+source = "git+https://github.com/gonicus/gouda-core-rs.git?tag=v0.18.0#68e7b8cd55228316cd00b978a705550394b96499"
 dependencies = [
  "async-trait",
  "gouda_proto",
@@ -1452,8 +1452,8 @@ dependencies = [
 
 [[package]]
 name = "gouda_proto"
-version = "0.16.0"
-source = "git+https://github.com/gonicus/gouda-core-rs.git?tag=v0.16.0#c7986abfe1a2828a7d8ab35f5effdf5daa973604"
+version = "0.18.0"
+source = "git+https://github.com/gonicus/gouda-core-rs.git?tag=v0.18.0#68e7b8cd55228316cd00b978a705550394b96499"
 dependencies = [
  "prost",
  "prost-build",

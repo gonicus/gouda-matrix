@@ -5,8 +5,8 @@ edition = "2024"
 publish = false
 
 [dependencies]
-gouda_core = { git = "https://github.com/gonicus/gouda-core-rs.git", tag = "v0.16.0" }
-gouda_proto = { git = "https://github.com/gonicus/gouda-core-rs.git", tag = "v0.16.0" }
+gouda_core = { git = "https://github.com/gonicus/gouda-core-rs.git", tag = "v0.18.0" }
+gouda_proto = { git = "https://github.com/gonicus/gouda-core-rs.git", tag = "v0.18.0" }
 
 prost = "0.14"
 interprocess = { version = "2.2", default-features = false, features = ["tokio"] }
@@ -43,7 +43,7 @@ argon2 = "0.5"
 serde = "1.0"
 serde_json = "1.0"
 
-log = "0.4"
+log = { version = "0.4", features = ["max_level_debug", "release_max_level_debug"] }
 log4rs = "1.4"
 
 infer = "0.19"

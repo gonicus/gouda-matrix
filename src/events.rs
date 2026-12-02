@@ -36,7 +36,7 @@ use matrix_sdk::ruma::events::room::redaction::OriginalSyncRoomRedactionEvent;
 use matrix_sdk::ruma::events::tag::{TagEvent, TagName};
 use matrix_sdk::ruma::events::{
     AnyEphemeralRoomEventContent, AnyMessageLikeEvent, AnySyncMessageLikeEvent,
-    AnySyncTimelineEvent, AnyTimelineEvent,
+    AnySyncTimelineEvent, AnyTimelineEvent, SyncStateEvent,
 };
 use matrix_sdk::sync::JoinedRoomUpdate;
 use matrix_sdk::{Client, Room, RoomState};
@@ -49,7 +49,7 @@ use tokio::sync::mpsc::{Receiver, Sender};
 use crate::bridge::{IntoChat, TryIntoChat};
 use crate::media::MediaManager;
 use crate::memory_cache::{MemoryCache, ReactionMetadata};
-use crate::rooms::RoomsManager;
+use crate::rooms::{RoomsManager, SyncConferenceStateEvent};
 use crate::{messages, polls, rooms, unwrap_or_log_return, utils};
 
 /// How many events are queued at most at the same time.
@@ -68,7 +68,7 @@ const MAX_QUEUED_ROOM_CHANGES: usize = 15;
 
 /// After marking a room as read, how many milliseconds do we not send unread count events?
 /// This is done to prevent unread count flickering.
-const ROOM_MARK_AS_READ_UNREAD_COUNT_TIMEOUT: u128 = 2000;
+const ROOM_MARK_AS_READ_UNREAD_COUNT_TIMEOUT: u128 = 3000;
 
 macro_rules! impl_room_event_handler {
     ($event:ident, $handler_name:ident, $processor_name:ident) => {
@@ -175,6 +175,7 @@ impl EventManager {
         client.add_event_handler(unstable_poll_start_event_handler);
         client.add_event_handler(unstable_poll_response_event_handler);
         client.add_event_handler(unstable_poll_end_event_handler);
+        client.add_event_handler(conference_state_event_handler);
 
         self.clone()
             .subscribe_to_event_cache_generic_updates(client.clone());
@@ -400,6 +401,13 @@ impl EventManager {
             .await;
     }
 
+    async fn process_conference_state_event(&self, room: Room, event: SyncConferenceStateEvent) {
+        log::debug!("Received SyncConferenceStateEvent");
+        log::trace!("SyncConferenceStateEvent: {event:?}");
+        self.send_action(Action::ConferenceStateEvent { room, event })
+            .await;
+    }
+
     async fn process_joined_room_update(&self, room_id: OwnedRoomId, update: JoinedRoomUpdate) {
         log::debug!("Received JoinedRoomUpdate for room: {room_id:?}");
         log::trace!("JoinedRoomUpdate: {update:?}");
@@ -417,6 +425,7 @@ impl EventManager {
     }
 }
 
+#[derive(Debug)]
 enum Action {
     RoomDiscovered {
         room_id: String,
@@ -496,6 +505,10 @@ enum Action {
     UnstablePollEndEvent {
         room: Room,
         event: OriginalSyncUnstablePollEndEvent,
+    },
+    ConferenceStateEvent {
+        room: Room,
+        event: SyncConferenceStateEvent,
     },
 }
 
@@ -606,6 +619,8 @@ impl EventExecutor {
     }
 
     async fn exec_action(&mut self, action: Action) {
+        log::trace!("Executing action: {action:?}");
+
         match action {
             Action::RoomDiscovered { room_id } => self.exec_queued_room_changes(room_id).await,
             Action::AnyMessageLikeEvent { room, event } => {
@@ -657,6 +672,9 @@ impl EventExecutor {
             }
             Action::UnstablePollEndEvent { room, event } => {
                 self.exec_unstable_poll_end_event(room, event).await
+            }
+            Action::ConferenceStateEvent { room, event } => {
+                self.exec_conference_state_event(room, event).await
             }
         }
     }
@@ -1170,18 +1188,28 @@ impl EventExecutor {
     /// Marks the room as unread, if the new event timestamp is newer than the already
     /// cached marked as read timestamp of the room.
     fn maybe_mark_room_as_unread(&self, room: &Room, event_ts: u64) {
+        log::trace!("Marking room as unread, if {event_ts} is newever than cached timestamp");
+
         let Ok(ts) = self.memory_cache.room_mark_as_read_ts(room.room_id()) else {
             log::error!("Unable to retrieve room mark as read timestamp");
             return;
         };
 
         let Some(ts) = ts else {
+            log::trace!("Room does not have a read timestamp cached");
             return;
         };
 
-        if event_ts as u128 > ts
-            && let Err(err) = self.memory_cache.mark_room_as_unread(room.room_id())
-        {
+        log::trace!("New event timestamp: {event_ts}, cached timestamp: {ts}");
+
+        if event_ts as u128 <= ts {
+            log::trace!("New event timestamp is not newer than cached read timestamp");
+            return;
+        }
+
+        log::debug!("Marking room as unread");
+
+        if let Err(err) = self.memory_cache.mark_room_as_unread(room.room_id()) {
             log::error!("Unable marking room as unread: {err}");
         }
     }
@@ -1263,9 +1291,11 @@ impl EventExecutor {
 
     async fn exec_tag_event(&mut self, room: Room, event: TagEvent) {
         let is_favourite = event.content.tags.get(&TagName::Favorite);
+        let is_low_priority = event.content.tags.get(&TagName::LowPriority);
 
         let proto = RoomChangeEventBuilder::new(room.room_id().to_string())
             .change_is_favourite(is_favourite.is_some())
+            .change_low_priority(is_low_priority.is_some())
             .to_proto();
 
         self.ctx
@@ -1559,6 +1589,21 @@ impl EventExecutor {
             .await;
     }
 
+    async fn exec_conference_state_event(&self, room: Room, event: SyncConferenceStateEvent) {
+        let conference_url = match event {
+            SyncStateEvent::Original(original) => original.content.url,
+            SyncStateEvent::Redacted(_) => String::new(),
+        };
+
+        let proto = RoomChangeEventBuilder::new(room.room_id())
+            .change_conference_url(conference_url)
+            .to_proto();
+
+        self.ctx
+            .send_event(ResponseContent::RoomChangeEvent(proto))
+            .await;
+    }
+
     async fn update_room_unread_count_by_id(&mut self, room_id: &RoomId) {
         let Some(room) = self.client.get_room(room_id) else {
             log::warn!("Unable to find matrix room to update unread count");
@@ -1577,6 +1622,7 @@ impl EventExecutor {
         if let Ok(Some(ts)) = self.memory_cache.room_mark_as_read_ts(room_id)
             && utils::get_unix_timestamp_millis() < ts + ROOM_MARK_AS_READ_UNREAD_COUNT_TIMEOUT
         {
+            log::debug!("Not updating unread count because of mark as read timeout");
             return;
         }
 
@@ -1729,4 +1775,10 @@ impl_room_event_handler!(
     OriginalSyncUnstablePollEndEvent,
     unstable_poll_end_event_handler,
     process_unstable_poll_end_event
+);
+
+impl_room_event_handler!(
+    SyncConferenceStateEvent,
+    conference_state_event_handler,
+    process_conference_state_event
 );
