@@ -119,10 +119,6 @@ impl SyncProcess {
     }
 
     pub async fn sync(mut self) -> Result<()> {
-        if self.session_ctx.client.event_cache().subscribe().is_err() {
-            log::error!("Error subscribing to event cache");
-        }
-
         self.clone().subscribe_to_redecryptor_reports();
         self.clone().begin_decryption_retry_loop();
 
@@ -356,9 +352,14 @@ impl SyncProcess {
     fn subscribe_to_redecryptor_reports(self) {
         log::debug!("Subscribing to redecryptor reports");
 
+
         tokio::spawn(async move {
-            let event_cache = self.session_ctx.client.event_cache();
-            let mut stream = event_cache.subscribe_to_decryption_reports();
+            let Some(cache) = self.session_ctx.client.event_cache() else {
+                log::error!("Event cache is not enabled");
+                return;
+            };
+
+            let mut stream = cache.subscribe_to_decryption_reports();
 
             while let Some(result) = stream.next().await {
                 match result {
@@ -428,13 +429,15 @@ impl SyncProcess {
         use matrix_sdk::ruma::api::client::authenticated_media::get_media_config;
         let request = get_media_config::v1::Request::new();
 
-        self.session_ctx
-            .client
-            .send(request)
-            .await
-            .map(|f| f.upload_size.into())
-            .inspect_err(|err| log::error!("Error receiving media config: {err}"))
-            .ok()
+        let re = match self.session_ctx.client.send(request).await {
+            Ok(re) => re,
+            Err(err) => {
+                log::error!("Error sending media config request: {err}");
+                return None;
+            }
+        };
+
+        re.upload_size.map(|f| f.into())
     }
 
     async fn send_verification_status_event(&self) -> Result<()> {
