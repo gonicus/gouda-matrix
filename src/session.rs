@@ -352,7 +352,6 @@ impl SyncProcess {
     fn subscribe_to_redecryptor_reports(self) {
         log::debug!("Subscribing to redecryptor reports");
 
-
         tokio::spawn(async move {
             let Some(cache) = self.session_ctx.client.event_cache() else {
                 log::error!("Event cache is not enabled");
