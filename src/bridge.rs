@@ -96,6 +96,7 @@ impl TryIntoMatrix<ruma_common::presence::PresenceState> for chat::PresenceState
             Self::Offline => Ok(ruma_common::presence::PresenceState::Offline),
             Self::Online => Ok(ruma_common::presence::PresenceState::Online),
             Self::Unknown => Err(Error::ConversionError),
+            Self::OnCall => Err(Error::ConversionError),
         }
     }
 }
