@@ -199,7 +199,13 @@ impl EventManager {
     }
 
     fn subscribe_to_event_cache_generic_updates(self, client: Client) {
-        let mut stream = client.event_cache().subscribe_to_room_generic_updates();
+        log::info!("Subscribing to event cache generic updates");
+        let Some(cache) = client.event_cache() else {
+            log::error!("Event cache is not enabled");
+            return;
+        };
+
+        let mut stream = cache.subscribe_to_room_generic_updates();
         log::debug!("Subscribing to event cache generic updates");
 
         tokio::spawn(async move {
