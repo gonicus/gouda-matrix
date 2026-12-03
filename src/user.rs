@@ -201,3 +201,19 @@ async fn fetch_user_status_message(client: &Client, user_id: &UserId) -> Result<
 
     Ok(None)
 }
+
+pub async fn set_presence(
+    client: &Client,
+    user_id: OwnedUserId,
+    presence: ruma_common::presence::PresenceState,
+    status: Option<String>,
+) -> Result<()> {
+    use matrix_sdk::ruma::api::client::presence::set_presence::v3::Request;
+
+    let mut matrix_request = Request::new(user_id, presence);
+    matrix_request.status_msg = status;
+
+    client.send(matrix_request).await?;
+
+    Ok(())
+}

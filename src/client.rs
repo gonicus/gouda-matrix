@@ -1344,8 +1344,6 @@ impl MatrixClientInner {
     }
 
     async fn set_status(&self, _ctx: RequestContext, request: UserStatus) -> Result<()> {
-        use matrix_sdk::ruma::api::client::presence::set_presence::v3::Request;
-
         let session = self.session()?;
         let SessionContext {
             client,
@@ -1357,17 +1355,31 @@ impl MatrixClientInner {
             return Err(Error::NotLoggedIn);
         };
 
-        let Ok(state) = request.state().try_into_matrix() else {
-            return Err(Error::internal("Invalid presence state"));
-        };
+        match request.state() {
+            PresenceState::Offline | PresenceState::Away | PresenceState::Online => {
+                let Ok(state) = request.state().try_into_matrix() else {
+                    return Err(Error::internal("Invalid presence state"));
+                };
 
-        let mut matrix_request = Request::new(user_id.to_owned(), state);
-        matrix_request.status_msg = request.status_message.clone();
+                user::set_presence(
+                    client,
+                    user_id.to_owned(),
+                    state,
+                    request.status_message.clone(),
+                )
+                .await?;
 
-        client.send(matrix_request).await?;
-        proto_cache.set_user_status(request);
+                proto_cache.set_user_status(request);
 
-        Ok(())
+                Ok(())
+            }
+            PresenceState::OnCall => {
+                todo!("Send OnCall event to matrix server");
+            }
+            PresenceState::Unknown => {
+                Err(Error::internal("Invalid presence state"))
+            }
+        }
     }
 
     async fn get_public_rooms(
