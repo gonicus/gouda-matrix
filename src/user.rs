@@ -183,6 +183,32 @@ async fn fetch_user_presence(client: &Client, user_id: &UserId) -> Result<Presen
     Ok(response.presence.into_chat())
 }
 
+pub async fn set_user_status_message(client: &Client, status_message: String) -> Result<()> {
+    use ruma_common::profile::{ProfileFieldValue, StatusProfileField};
+
+    let emoji = status_message
+        .chars()
+        .next()
+        .unwrap_or_default()
+        .to_string();
+
+    let value = StatusProfileField::new(status_message, emoji);
+
+    client
+        .account()
+        .set_profile_field(ProfileFieldValue::Status(value))
+        .await
+        .map_err(|err| err.into())
+}
+
+pub async fn remove_user_status_message(client: &Client) -> Result<()> {
+    client
+        .account()
+        .delete_profile_field(ruma_common::profile::ProfileFieldName::Status)
+        .await
+        .map_err(|err| err.into())
+}
+
 async fn fetch_user_status_message(client: &Client, user_id: &UserId) -> Result<Option<String>> {
     use ruma_common::profile::{ProfileFieldName, ProfileFieldValue};
 
@@ -200,20 +226,4 @@ async fn fetch_user_status_message(client: &Client, user_id: &UserId) -> Result<
     }
 
     Ok(None)
-}
-
-pub async fn set_presence(
-    client: &Client,
-    user_id: OwnedUserId,
-    presence: ruma_common::presence::PresenceState,
-    status: Option<String>,
-) -> Result<()> {
-    use matrix_sdk::ruma::api::client::presence::set_presence::v3::Request;
-
-    let mut matrix_request = Request::new(user_id, presence);
-    matrix_request.status_msg = status;
-
-    client.send(matrix_request).await?;
-
-    Ok(())
 }

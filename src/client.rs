@@ -1344,6 +1344,11 @@ impl MatrixClientInner {
     }
 
     async fn set_status(&self, _ctx: RequestContext, request: UserStatus) -> Result<()> {
+        let UserStatus {
+            state,
+            status_message,
+        } = request.clone();
+
         let session = self.session()?;
         let SessionContext {
             client,
@@ -1351,34 +1356,40 @@ impl MatrixClientInner {
             ..
         } = session.as_ref();
 
-        let Some(user_id) = client.user_id() else {
-            return Err(Error::NotLoggedIn);
+        let Ok(presence_state) = PresenceState::try_from(state) else {
+            return Err(Error::internal("Invalid presence state"));
         };
 
-        match request.state() {
+        // Update status message
+        if let Some(message) = status_message {
+            user::set_user_status_message(client, message).await?;
+        } else {
+            user::remove_user_status_message(client).await?;
+        }
+
+        // Update presence state
+        match presence_state {
             PresenceState::Offline | PresenceState::Away | PresenceState::Online => {
-                let Ok(state) = request.state().try_into_matrix() else {
-                    return Err(Error::internal("Invalid presence state"));
+                use matrix_sdk::ruma::api::client::presence::set_presence::v3::Request;
+
+                let Ok(state) = presence_state.try_into_matrix() else {
+                    log::warn!("Unable to convert presence state to matrix");
+                    return Ok(());
                 };
 
-                user::set_presence(
-                    client,
-                    user_id.to_owned(),
-                    state,
-                    request.status_message.clone(),
-                )
-                .await?;
+                let Some(user_id) = client.user_id() else {
+                    return Err(Error::NotLoggedIn);
+                };
 
+                client.send(Request::new(user_id.to_owned(), state)).await?;
                 proto_cache.set_user_status(request);
 
                 Ok(())
             }
             PresenceState::OnCall => {
-                todo!("Send OnCall event to matrix server");
+                todo!("Set OnCall profile field");
             }
-            PresenceState::Unknown => {
-                Err(Error::internal("Invalid presence state"))
-            }
+            PresenceState::Unknown => Ok(()),
         }
     }
 
