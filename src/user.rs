@@ -190,13 +190,12 @@ async fn fetch_user_presence(client: &Client, user_id: &UserId) -> Result<Presen
 pub async fn set_user_status_message(client: &Client, status_message: String) -> Result<()> {
     use ruma_common::profile::{ProfileFieldValue, StatusProfileField};
 
-    let emoji = status_message
-        .chars()
-        .next()
-        .unwrap_or_default()
-        .to_string();
+    let mut iter = status_message.chars().into_iter();
 
-    let value = StatusProfileField::new(status_message, emoji);
+    let emoji = iter.next().unwrap_or_default().to_string();
+    let message: String = iter.collect();
+
+    let value = StatusProfileField::new(message, emoji);
 
     client
         .account()
