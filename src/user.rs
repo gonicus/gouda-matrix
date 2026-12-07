@@ -172,6 +172,10 @@ pub async fn fetch_status(client: &Client, user_id: &UserId) -> Result<UserStatu
 async fn fetch_user_presence(client: &Client, user_id: &UserId) -> Result<PresenceState> {
     use matrix_sdk::ruma::api::client::presence::get_presence;
 
+    if fetch_user_on_call(client, user_id).await.unwrap_or_default() {
+        return Ok(PresenceState::OnCall);
+    }
+
     log::debug!("Requesting presence state for user {user_id:?}");
 
     let request = get_presence::v3::Request::new(user_id.to_owned());
