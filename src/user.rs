@@ -227,3 +227,22 @@ async fn fetch_user_status_message(client: &Client, user_id: &UserId) -> Result<
 
     Ok(None)
 }
+
+pub async fn remove_on_call(client: &Client) -> Result<()> {
+    client
+        .account()
+        .delete_profile_field(ruma_common::profile::ProfileFieldName::Call)
+        .await
+        .map_err(|err| err.into())
+}
+
+pub async fn set_on_call(client: &Client) -> Result<()> {
+    use ruma_common::profile::{ProfileFieldValue, CallProfileField};
+    let value = CallProfileField::new();
+
+    client
+        .account()
+        .set_profile_field(ProfileFieldValue::Call(value))
+        .await
+        .map_err(|err| err.into())
+}

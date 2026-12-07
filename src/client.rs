@@ -1367,6 +1367,11 @@ impl MatrixClientInner {
             user::remove_user_status_message(client).await?;
         }
 
+        // TODO: Cache the on call status and only remove if when it has been set.
+        if !matches!(presence_state, PresenceState::OnCall) {
+            user::remove_on_call(client).await?;
+        }
+
         // Update presence state
         match presence_state {
             PresenceState::Offline | PresenceState::Away | PresenceState::Online => {
@@ -1387,7 +1392,8 @@ impl MatrixClientInner {
                 Ok(())
             }
             PresenceState::OnCall => {
-                todo!("Set OnCall profile field");
+                user::set_on_call(client).await?;
+                Ok(())
             }
             PresenceState::Unknown => Ok(()),
         }
