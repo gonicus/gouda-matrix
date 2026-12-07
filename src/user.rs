@@ -246,3 +246,22 @@ pub async fn set_on_call(client: &Client) -> Result<()> {
         .await
         .map_err(|err| err.into())
 }
+
+pub async fn fetch_user_on_call(client: &Client, user_id: &UserId) -> Result<bool> {
+    use ruma_common::profile::{ProfileFieldName, ProfileFieldValue};
+
+    let result = client
+        .account()
+        .fetch_profile_field_of(user_id.to_owned(), ProfileFieldName::Call)
+        .await?;
+
+    let Some(field) = result else {
+        return Ok(false);
+    };
+
+    if let ProfileFieldValue::Call(call) = field {
+        return Ok(true);
+    }
+
+    Ok(false)
+}

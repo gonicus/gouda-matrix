@@ -1362,13 +1362,19 @@ impl MatrixClientInner {
 
         // Update status message
         if let Some(message) = status_message {
+            log::debug!("Setting user status message");
             user::set_user_status_message(client, message).await?;
         } else {
+            log::debug!("Removing user status message");
             user::remove_user_status_message(client).await?;
         }
 
+        let prv = user::fetch_user_on_call(client, client.user_id().unwrap()).await.unwrap();
+        log::debug!("RECEIVED_PREVIOUS_ON_CALL: {prv}");
+
         // TODO: Cache the on call status and only remove if when it has been set.
         if !matches!(presence_state, PresenceState::OnCall) {
+            log::debug!("REMOVING_ON_CALL_FIELD");
             user::remove_on_call(client).await?;
         }
 
@@ -1392,6 +1398,7 @@ impl MatrixClientInner {
                 Ok(())
             }
             PresenceState::OnCall => {
+                log::debug!("SET_ON_CALL_FIELD");
                 user::set_on_call(client).await?;
                 Ok(())
             }
