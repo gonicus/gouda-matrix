@@ -290,9 +290,11 @@ pub async fn fetch_user_on_call(client: &Client, user_id: &UserId) -> Result<boo
         .account()
         .fetch_profile_field_of(user_id.to_owned(), ProfileFieldName::Call)
         .await
-        .inspect_err(|err| log::error!("Error fetching OnCall field for user {user_id}: {err}"))?;
+        .inspect_err(|err| log::error!("Error fetching OnCall field for user {user_id}: {err}"));
 
-    let Some(field) = result else {
+    todo!("Check if the error is 404 we can ignore that");
+
+    let Some(field) = field else {
         log::debug!("OnCall profile field for user is not set");
         return Ok(false);
     };
