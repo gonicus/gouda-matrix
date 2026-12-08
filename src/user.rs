@@ -272,9 +272,5 @@ pub async fn fetch_user_on_call(client: &Client, user_id: &UserId) -> Result<boo
         return Ok(false);
     };
 
-    if let ProfileFieldValue::Call(call) = field {
-        return Ok(true);
-    }
-
-    Ok(false)
+    Ok(matches!(field, ProfileFieldValue::Call(_)))
 }
