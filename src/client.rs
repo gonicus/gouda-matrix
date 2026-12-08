@@ -1362,15 +1362,9 @@ impl MatrixClientInner {
 
         // Update status message
         if let Some(message) = status_message {
-            log::debug!("Setting user status message");
-            user::set_user_status_message(client, message)
-                .await
-                .inspect_err(|err| log::error!("Error settings user status message: {err}"))?;
+            user::set_user_status_message(client, message).await?;
         } else {
-            log::debug!("Removing user status message");
-            user::remove_user_status_message(client)
-                .await
-                .inspect_err(|err| log::error!("Error removing user status message: {err}"))?;
+            user::remove_user_status_message(client).await?;
         }
 
         let prv = user::fetch_user_on_call(client, client.user_id().unwrap())

@@ -191,7 +191,7 @@ async fn fetch_user_presence(client: &Client, user_id: &UserId) -> Result<Presen
 }
 
 pub async fn set_user_status_message(client: &Client, status_message: String) -> Result<()> {
-    log::debug!("SETTING_USER_STATUS_MESSAGE: {status_message}");
+    log::debug!("Setting status message for our own user: {status_message}");
 
     use ruma_common::profile::{ProfileFieldValue, StatusProfileField};
 
@@ -200,17 +200,20 @@ pub async fn set_user_status_message(client: &Client, status_message: String) ->
     let emoji = iter.next().unwrap_or_default().to_string();
     let message: String = iter.collect();
 
+    log::trace!("Emoji: {emoji}, message: {message}");
+
     let value = StatusProfileField::new(message, emoji);
 
     client
         .account()
         .set_profile_field(ProfileFieldValue::Status(value))
         .await
+        .inspect_err(|err| log::error!("Error setting profile status field: {err}"))
         .map_err(|err| err.into())
 }
 
 pub async fn remove_user_status_message(client: &Client) -> Result<()> {
-    log::debug!("REMOVING_USER_STATUS_MESSAGE");
+    log::debug!("Removing status message for our own user");
 
     client
         .account()
@@ -225,50 +228,68 @@ pub async fn fetch_user_status_message(
 ) -> Result<Option<String>> {
     use ruma_common::profile::{ProfileFieldName, ProfileFieldValue};
 
+    log::debug!("Fetching user status message for user: {user_id}");
+
     let result = client
         .account()
         .fetch_profile_field_of(user_id.to_owned(), ProfileFieldName::Status)
-        .await?;
+        .await
+        .inspect_err(|err| log::error!("Error receiving status message for {user_id}: {err}"))?;
 
     let Some(field) = result else {
+        log::debug!("User does not have a profile field set");
         return Ok(None);
     };
 
     if let ProfileFieldValue::Status(status) = field {
+        log::debug!("Received status profile field: {status:?}");
         return Ok(Some(format!("{} {}", status.emoji, status.text)));
     }
+
+    log::warn!("Profile field is not of type Status");
 
     Ok(None)
 }
 
 pub async fn remove_on_call(client: &Client) -> Result<()> {
+    log::debug!("Removing OnCall field for our own user");
+
     client
         .account()
         .delete_profile_field(ruma_common::profile::ProfileFieldName::Call)
         .await
+        .inspect_err(|err| log::error!("Error deleting OnCall field for our own user: {err}"))
         .map_err(|err| err.into())
 }
 
 pub async fn set_on_call(client: &Client) -> Result<()> {
     use ruma_common::profile::{CallProfileField, ProfileFieldValue};
+
+    log::debug!("Setting OnCall field for our own user");
+
     let value = CallProfileField::new();
 
     client
         .account()
         .set_profile_field(ProfileFieldValue::Call(value))
         .await
+        .inspect_err(|err| log::error!("Error setting OnCall field for our own user: {err}"))
         .map_err(|err| err.into())
 }
 
 pub async fn fetch_user_on_call(client: &Client, user_id: &UserId) -> Result<bool> {
     use ruma_common::profile::{ProfileFieldName, ProfileFieldValue};
 
+    log::debug!("Fetching OnCall profile field for user: {user_id}");
+
     let result = client
         .account()
         .fetch_profile_field_of(user_id.to_owned(), ProfileFieldName::Call)
-        .await?;
+        .await
+        .inspect_err(|err| log::error!("Error fetching OnCall field for user {user_id}: {err}"))?;
 
     let Some(field) = result else {
+        log::debug!("OnCall profile field for user is not set");
         return Ok(false);
     };
 
