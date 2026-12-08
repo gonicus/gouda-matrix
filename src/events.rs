@@ -50,7 +50,7 @@ use crate::bridge::{IntoChat, TryIntoChat};
 use crate::media::MediaManager;
 use crate::memory_cache::{MemoryCache, ReactionMetadata};
 use crate::rooms::{RoomsManager, SyncConferenceStateEvent};
-use crate::{messages, polls, rooms, unwrap_or_log_return, utils};
+use crate::{messages, polls, rooms, unwrap_or_log_return, user, utils};
 
 /// How many events are queued at most at the same time.
 const EVENT_CHANNEL_CAPACITY: usize = 100;
@@ -1272,9 +1272,14 @@ impl EventExecutor {
         let user_id = event.sender.to_string();
         let presence = event.content.presence.into_chat();
 
+        let status_message = user::fetch_user_status_message(&self.client, &event.sender)
+            .await
+            .inspect_err(|err| log::error!("Error fetching user status message: {err}"))
+            .unwrap_or_default();
+
         let user_status = UserStatus {
             state: presence.into(),
-            status_message: event.content.status_msg,
+            status_message,
         };
 
         let change = UserChange::new().status(user_status.clone());
