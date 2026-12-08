@@ -172,7 +172,10 @@ pub async fn fetch_status(client: &Client, user_id: &UserId) -> Result<UserStatu
 async fn fetch_user_presence(client: &Client, user_id: &UserId) -> Result<PresenceState> {
     use matrix_sdk::ruma::api::client::presence::get_presence;
 
-    if fetch_user_on_call(client, user_id).await.unwrap_or_default() {
+    if fetch_user_on_call(client, user_id)
+        .await
+        .unwrap_or_default()
+    {
         return Ok(PresenceState::OnCall);
     }
 
@@ -188,6 +191,8 @@ async fn fetch_user_presence(client: &Client, user_id: &UserId) -> Result<Presen
 }
 
 pub async fn set_user_status_message(client: &Client, status_message: String) -> Result<()> {
+    log::debug!("SETTING_USER_STATUS_MESSAGE: {status_message}");
+
     use ruma_common::profile::{ProfileFieldValue, StatusProfileField};
 
     let mut iter = status_message.chars().into_iter();
@@ -205,6 +210,8 @@ pub async fn set_user_status_message(client: &Client, status_message: String) ->
 }
 
 pub async fn remove_user_status_message(client: &Client) -> Result<()> {
+    log::debug!("REMOVING_USER_STATUS_MESSAGE");
+
     client
         .account()
         .delete_profile_field(ruma_common::profile::ProfileFieldName::Status)
@@ -212,7 +219,10 @@ pub async fn remove_user_status_message(client: &Client) -> Result<()> {
         .map_err(|err| err.into())
 }
 
-async fn fetch_user_status_message(client: &Client, user_id: &UserId) -> Result<Option<String>> {
+pub async fn fetch_user_status_message(
+    client: &Client,
+    user_id: &UserId,
+) -> Result<Option<String>> {
     use ruma_common::profile::{ProfileFieldName, ProfileFieldValue};
 
     let result = client
@@ -240,7 +250,7 @@ pub async fn remove_on_call(client: &Client) -> Result<()> {
 }
 
 pub async fn set_on_call(client: &Client) -> Result<()> {
-    use ruma_common::profile::{ProfileFieldValue, CallProfileField};
+    use ruma_common::profile::{CallProfileField, ProfileFieldValue};
     let value = CallProfileField::new();
 
     client
