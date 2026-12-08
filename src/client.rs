@@ -1369,7 +1369,7 @@ impl MatrixClientInner {
 
         let prv = user::fetch_user_on_call(client, client.user_id().unwrap())
             .await
-            .unwrap();
+            .unwrap_or_default();
 
         log::debug!("RECEIVED_PREVIOUS_ON_CALL: {prv}");
 

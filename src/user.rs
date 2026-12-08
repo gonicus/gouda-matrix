@@ -120,6 +120,8 @@ pub async fn fetch_avatar_uri(
 ) -> Result<Option<OwnedMxcUri>> {
     use ruma_common::profile::{ProfileFieldName, ProfileFieldValue};
 
+    log::debug!("Fetching avatar uri for user: '{user_id}'");
+
     let result = client
         .account()
         .fetch_profile_field_of(user_id, ProfileFieldName::AvatarUrl)
@@ -158,6 +160,8 @@ fn is_profile_field_expected_error(err: &matrix_sdk::Error) -> bool {
 }
 
 pub async fn fetch_status(client: &Client, user_id: &UserId) -> Result<UserStatus> {
+    log::debug!("Fetching UserStatus for user 'user_id'");
+
     Ok(UserStatus {
         state: fetch_user_presence(client, user_id)
             .await
@@ -179,7 +183,7 @@ async fn fetch_user_presence(client: &Client, user_id: &UserId) -> Result<Presen
         return Ok(PresenceState::OnCall);
     }
 
-    log::debug!("Requesting presence state for user {user_id:?}");
+    log::debug!("Requesting presence state for user '{user_id}'");
 
     let request = get_presence::v3::Request::new(user_id.to_owned());
 
@@ -228,7 +232,7 @@ pub async fn fetch_user_status_message(
 ) -> Result<Option<String>> {
     use ruma_common::profile::{ProfileFieldName, ProfileFieldValue};
 
-    log::debug!("Fetching user status message for user: {user_id}");
+    log::debug!("Fetching user status message for user: '{user_id:?}'");
 
     let result = client
         .account()
@@ -280,7 +284,7 @@ pub async fn set_on_call(client: &Client) -> Result<()> {
 pub async fn fetch_user_on_call(client: &Client, user_id: &UserId) -> Result<bool> {
     use ruma_common::profile::{ProfileFieldName, ProfileFieldValue};
 
-    log::debug!("Fetching OnCall profile field for user: {user_id}");
+    log::debug!("Fetching OnCall profile field for user: '{user_id}'");
 
     let result = client
         .account()
