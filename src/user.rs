@@ -6,7 +6,7 @@ use ruma_common::{OwnedMxcUri, OwnedUserId, UserId};
 
 use crate::bridge::IntoChat;
 use crate::client::SessionContext;
-use crate::error::{Error, Result};
+use crate::error::{self, Error, Result};
 use crate::media::MediaManager;
 use crate::proto_cache::ProtoCache;
 
@@ -120,24 +120,25 @@ pub async fn fetch_avatar_uri(
 ) -> Result<Option<OwnedMxcUri>> {
     use ruma_common::profile::{ProfileFieldName, ProfileFieldValue};
 
+    log::debug!("Fetching avatar uri for user: '{user_id}'");
+
     let result = client
         .account()
         .fetch_profile_field_of(user_id, ProfileFieldName::AvatarUrl)
         .await;
 
-    if let Err(err) = &result
-        && is_profile_field_expected_error(err)
-    {
-        log::debug!(
-            "Retrieving the user's avatar URI resulted in the expected error if the \
-                avatar was removed or not found"
-        );
-        return Ok(None);
-    }
+    let field = match result {
+        Ok(field) => field,
+        Err(err) => if is_profile_field_not_found_err(&err) {
+            log::debug!("Profile field was not found");
+            return Ok(None);
+        } else {
+            log::error!("Error retrieving avatar uri profile field: {err}");
+            return Err(err.into());
+        }
+    };
 
-    let result = result?;
-
-    match result {
+    match field {
         Some(uri) => {
             if let ProfileFieldValue::AvatarUrl(url) = uri {
                 log::debug!("Successfully received avatar URL from user profile");
@@ -151,16 +152,41 @@ pub async fn fetch_avatar_uri(
     }
 }
 
-fn is_profile_field_expected_error(err: &matrix_sdk::Error) -> bool {
-    // TODO: This should be made more robust in the future.
-    err.to_string()
-        .contains("invalid type: null, expected a string")
+fn is_profile_field_not_found_err(err: &matrix_sdk::Error) -> bool {
+    if error::is_matrix_404_err(err) {
+        true
+    } else if err.to_string().contains("invalid type: null") {
+        true
+    } else {
+        false
+    }
 }
 
 pub async fn fetch_status(client: &Client, user_id: &UserId) -> Result<UserStatus> {
+    log::debug!("Fetching UserStatus for user '{user_id}'");
+
+    Ok(UserStatus {
+        state: fetch_user_presence(client, user_id)
+            .await
+            .unwrap_or(PresenceState::Unknown)
+            .into(),
+        status_message: fetch_user_status_message(client, user_id)
+            .await
+            .unwrap_or_default(),
+    })
+}
+
+async fn fetch_user_presence(client: &Client, user_id: &UserId) -> Result<PresenceState> {
     use matrix_sdk::ruma::api::client::presence::get_presence;
 
-    log::debug!("Requesting presence state for user {user_id:?}");
+    if fetch_user_on_call(client, user_id)
+        .await
+        .unwrap_or_default()
+    {
+        return Ok(PresenceState::OnCall);
+    }
+
+    log::debug!("Requesting presence state for user '{user_id}'");
 
     let request = get_presence::v3::Request::new(user_id.to_owned());
 
@@ -168,8 +194,131 @@ pub async fn fetch_status(client: &Client, user_id: &UserId) -> Result<UserStatu
         log::error!("Error retrieving presence state for user {user_id}: {err}")
     })?;
 
-    Ok(UserStatus {
-        state: response.presence.into_chat().into(),
-        status_message: response.status_msg,
-    })
+    Ok(response.presence.into_chat())
+}
+
+pub async fn set_user_status_message(client: &Client, status_message: String) -> Result<()> {
+    log::debug!("Setting status message for our own user: {status_message}");
+
+    use ruma_common::profile::{ProfileFieldValue, StatusProfileField};
+
+    let mut iter = status_message.chars().into_iter();
+
+    let emoji = iter.next().unwrap_or_default().to_string();
+    let message: String = iter.collect();
+
+    log::trace!("Emoji: {emoji}, message: {message}");
+
+    let value = StatusProfileField::new(message, emoji);
+
+    client
+        .account()
+        .set_profile_field(ProfileFieldValue::Status(value))
+        .await
+        .inspect_err(|err| log::error!("Error setting profile status field: {err}"))
+        .map_err(|err| err.into())
+}
+
+pub async fn remove_user_status_message(client: &Client) -> Result<()> {
+    log::debug!("Removing status message for our own user");
+
+    client
+        .account()
+        .delete_profile_field(ruma_common::profile::ProfileFieldName::Status)
+        .await
+        .map_err(|err| err.into())
+}
+
+pub async fn fetch_user_status_message(
+    client: &Client,
+    user_id: &UserId,
+) -> Result<Option<String>> {
+    use ruma_common::profile::{ProfileFieldName, ProfileFieldValue};
+
+    log::debug!("Fetching user status message for user: '{user_id}'");
+
+    let result = client
+        .account()
+        .fetch_profile_field_of(user_id.to_owned(), ProfileFieldName::Status)
+        .await;
+
+    let field = match result {
+        Ok(field) => field,
+        Err(err) => if is_profile_field_not_found_err(&err) {
+            log::debug!("Profile field was not found");
+            return Ok(None);
+        } else {
+            log::error!("Error receiving status message for {user_id}: {err}");
+            return Err(err.into());
+        }
+    };
+
+    let Some(field) = field else {
+        log::debug!("User does not have a profile field set");
+        return Ok(None);
+    };
+
+    if let ProfileFieldValue::Status(status) = field {
+        log::debug!("Received status profile field: {status:?}");
+        return Ok(Some(format!("{} {}", status.emoji, status.text)));
+    }
+
+    log::warn!("Profile field is not of type Status");
+
+    Ok(None)
+}
+
+pub async fn remove_on_call(client: &Client) -> Result<()> {
+    log::debug!("Removing OnCall field for our own user");
+
+    client
+        .account()
+        .delete_profile_field(ruma_common::profile::ProfileFieldName::Call)
+        .await
+        .inspect_err(|err| log::error!("Error deleting OnCall field for our own user: {err}"))
+        .map_err(|err| err.into())
+}
+
+pub async fn set_on_call(client: &Client) -> Result<()> {
+    use ruma_common::profile::{CallProfileField, ProfileFieldValue};
+
+    log::debug!("Setting OnCall field for our own user");
+
+    let value = CallProfileField::new();
+
+    client
+        .account()
+        .set_profile_field(ProfileFieldValue::Call(value))
+        .await
+        .inspect_err(|err| log::error!("Error setting OnCall field for our own user: {err}"))
+        .map_err(|err| err.into())
+}
+
+pub async fn fetch_user_on_call(client: &Client, user_id: &UserId) -> Result<bool> {
+    use ruma_common::profile::{ProfileFieldName, ProfileFieldValue};
+
+    log::debug!("Fetching OnCall profile field for user: '{user_id}'");
+
+    let result = client
+        .account()
+        .fetch_profile_field_of(user_id.to_owned(), ProfileFieldName::Call)
+        .await;
+
+    let field = match result {
+        Ok(field) => field,
+        Err(err) => if is_profile_field_not_found_err(&err) {
+            log::debug!("Profile field was not found");
+            return Ok(false);
+        } else {
+            log::error!("Error fetching OnCall field for user {user_id}: {err}");
+            return Err(err.into());
+        }
+    };
+
+    let Some(field) = field else {
+        log::debug!("OnCall profile field for user is not set");
+        return Ok(false);
+    };
+
+    Ok(matches!(field, ProfileFieldValue::Call(_)))
 }

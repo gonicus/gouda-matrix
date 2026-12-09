@@ -1344,7 +1344,10 @@ impl MatrixClientInner {
     }
 
     async fn set_status(&self, _ctx: RequestContext, request: UserStatus) -> Result<()> {
-        use matrix_sdk::ruma::api::client::presence::set_presence::v3::Request;
+        let UserStatus {
+            state,
+            status_message,
+        } = request.clone();
 
         let session = self.session()?;
         let SessionContext {
@@ -1353,21 +1356,54 @@ impl MatrixClientInner {
             ..
         } = session.as_ref();
 
+        let Ok(presence_state) = PresenceState::try_from(state) else {
+            return Err(Error::internal("Invalid presence state"));
+        };
+
         let Some(user_id) = client.user_id() else {
             return Err(Error::NotLoggedIn);
         };
 
-        let Ok(state) = request.state().try_into_matrix() else {
-            return Err(Error::internal("Invalid presence state"));
-        };
+        // Update status message
+        if let Some(message) = status_message {
+            user::set_user_status_message(client, message).await?;
+        } else {
+            user::remove_user_status_message(client).await?;
+        }
 
-        let mut matrix_request = Request::new(user_id.to_owned(), state);
-        matrix_request.status_msg = request.status_message.clone();
+        // TODO: Cache the on call status and only remove if when it has been set.
+        if !matches!(presence_state, PresenceState::OnCall) {
+            user::remove_on_call(client)
+                .await
+                .inspect_err(|err| log::error!("Error removing on call: {err}"))?;
+        }
 
-        client.send(matrix_request).await?;
-        proto_cache.set_user_status(request);
+        // Update presence state
+        match presence_state {
+            PresenceState::Offline | PresenceState::Away | PresenceState::Online => {
+                use matrix_sdk::ruma::api::client::presence::set_presence::v3::Request;
 
-        Ok(())
+                let Ok(state) = presence_state.try_into_matrix() else {
+                    log::warn!("Unable to convert presence state to matrix");
+                    return Ok(());
+                };
+
+                let Some(user_id) = client.user_id() else {
+                    return Err(Error::NotLoggedIn);
+                };
+
+                client.send(Request::new(user_id.to_owned(), state)).await?;
+                proto_cache.set_user_status(user_id, request);
+
+                Ok(())
+            }
+            PresenceState::OnCall => {
+                user::set_on_call(client).await?;
+                proto_cache.set_user_status(user_id, request);
+                Ok(())
+            }
+            PresenceState::Unknown => Ok(()),
+        }
     }
 
     async fn get_public_rooms(
