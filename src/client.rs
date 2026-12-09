@@ -1360,6 +1360,10 @@ impl MatrixClientInner {
             return Err(Error::internal("Invalid presence state"));
         };
 
+        let Some(user_id) = client.user_id() else {
+            return Err(Error::NotLoggedIn);
+        };
+
         // Update status message
         if let Some(message) = status_message {
             user::set_user_status_message(client, message).await?;
@@ -1367,15 +1371,8 @@ impl MatrixClientInner {
             user::remove_user_status_message(client).await?;
         }
 
-        let prv = user::fetch_user_on_call(client, client.user_id().unwrap())
-            .await
-            .unwrap_or_default();
-
-        log::debug!("RECEIVED_PREVIOUS_ON_CALL: {prv}");
-
         // TODO: Cache the on call status and only remove if when it has been set.
         if !matches!(presence_state, PresenceState::OnCall) {
-            log::debug!("REMOVING_ON_CALL_FIELD");
             user::remove_on_call(client)
                 .await
                 .inspect_err(|err| log::error!("Error removing on call: {err}"))?;
@@ -1396,13 +1393,13 @@ impl MatrixClientInner {
                 };
 
                 client.send(Request::new(user_id.to_owned(), state)).await?;
-                proto_cache.set_user_status(request);
+                proto_cache.set_user_status(user_id, request);
 
                 Ok(())
             }
             PresenceState::OnCall => {
-                log::debug!("SET_ON_CALL_FIELD");
                 user::set_on_call(client).await?;
+                proto_cache.set_user_status(user_id, request);
                 Ok(())
             }
             PresenceState::Unknown => Ok(()),
