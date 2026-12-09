@@ -285,6 +285,26 @@ pub fn is_connection_error(err: &matrix_sdk::Error) -> bool {
     false
 }
 
+pub fn is_matrix_404_err(err: &matrix_sdk::Error) -> bool {
+    let matrix_sdk::Error::Http(err) = err else {
+        return false;
+    };
+
+    is_http_404(&*err)
+}
+
+fn is_http_404(http_err: &matrix_sdk::HttpError) -> bool {
+    if let Some(api_err) = http_err.as_client_api_error() {
+        return api_err.status_code.as_u16() == 404;
+    }
+
+    match http_err {
+        matrix_sdk::HttpError::Reqwest(e) => e.status().is_some_and(|s| s.as_u16() == 404),
+        matrix_sdk::HttpError::Cached(inner) => is_http_404(&**inner),
+        _ => false,
+    }
+}
+
 fn convert_client_build_error(err: Box<matrix_sdk::ClientBuildError>) -> ChatError {
     use matrix_sdk::ClientBuildError;
 

@@ -6,7 +6,7 @@ use ruma_common::{OwnedMxcUri, OwnedUserId, UserId};
 
 use crate::bridge::IntoChat;
 use crate::client::SessionContext;
-use crate::error::{Error, Result};
+use crate::error::{self, Error, Result};
 use crate::media::MediaManager;
 use crate::proto_cache::ProtoCache;
 
@@ -127,19 +127,18 @@ pub async fn fetch_avatar_uri(
         .fetch_profile_field_of(user_id, ProfileFieldName::AvatarUrl)
         .await;
 
-    if let Err(err) = &result
-        && is_profile_field_expected_error(err)
-    {
-        log::debug!(
-            "Retrieving the user's avatar URI resulted in the expected error if the \
-                avatar was removed or not found"
-        );
-        return Ok(None);
-    }
+    let field = match result {
+        Ok(field) => field,
+        Err(err) => if is_profile_field_not_found_err(&err) {
+            log::debug!("Profile field was not found");
+            return Ok(None);
+        } else {
+            log::error!("Error retrieving avatar uri profile field: {err}");
+            return Err(err.into());
+        }
+    };
 
-    let result = result?;
-
-    match result {
+    match field {
         Some(uri) => {
             if let ProfileFieldValue::AvatarUrl(url) = uri {
                 log::debug!("Successfully received avatar URL from user profile");
@@ -153,14 +152,18 @@ pub async fn fetch_avatar_uri(
     }
 }
 
-fn is_profile_field_expected_error(err: &matrix_sdk::Error) -> bool {
-    // TODO: This should be made more robust in the future.
-    err.to_string()
-        .contains("invalid type: null, expected a string")
+fn is_profile_field_not_found_err(err: &matrix_sdk::Error) -> bool {
+    if error::is_matrix_404_err(err) {
+        true
+    } else if err.to_string().contains("invalid type: null") {
+        true
+    } else {
+        false
+    }
 }
 
 pub async fn fetch_status(client: &Client, user_id: &UserId) -> Result<UserStatus> {
-    log::debug!("Fetching UserStatus for user 'user_id'");
+    log::debug!("Fetching UserStatus for user '{user_id}'");
 
     Ok(UserStatus {
         state: fetch_user_presence(client, user_id)
@@ -232,15 +235,25 @@ pub async fn fetch_user_status_message(
 ) -> Result<Option<String>> {
     use ruma_common::profile::{ProfileFieldName, ProfileFieldValue};
 
-    log::debug!("Fetching user status message for user: '{user_id:?}'");
+    log::debug!("Fetching user status message for user: '{user_id}'");
 
     let result = client
         .account()
         .fetch_profile_field_of(user_id.to_owned(), ProfileFieldName::Status)
-        .await
-        .inspect_err(|err| log::error!("Error receiving status message for {user_id}: {err}"))?;
+        .await;
 
-    let Some(field) = result else {
+    let field = match result {
+        Ok(field) => field,
+        Err(err) => if is_profile_field_not_found_err(&err) {
+            log::debug!("Profile field was not found");
+            return Ok(None);
+        } else {
+            log::error!("Error receiving status message for {user_id}: {err}");
+            return Err(err.into());
+        }
+    };
+
+    let Some(field) = field else {
         log::debug!("User does not have a profile field set");
         return Ok(None);
     };
@@ -289,10 +302,18 @@ pub async fn fetch_user_on_call(client: &Client, user_id: &UserId) -> Result<boo
     let result = client
         .account()
         .fetch_profile_field_of(user_id.to_owned(), ProfileFieldName::Call)
-        .await
-        .inspect_err(|err| log::error!("Error fetching OnCall field for user {user_id}: {err}"));
+        .await;
 
-    todo!("Check if the error is 404 we can ignore that");
+    let field = match result {
+        Ok(field) => field,
+        Err(err) => if is_profile_field_not_found_err(&err) {
+            log::debug!("Profile field was not found");
+            return Ok(false);
+        } else {
+            log::error!("Error fetching OnCall field for user {user_id}: {err}");
+            return Err(err.into());
+        }
+    };
 
     let Some(field) = field else {
         log::debug!("OnCall profile field for user is not set");
