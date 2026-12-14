@@ -113,6 +113,9 @@ pub enum Error {
     MemoryCacheError(#[from] crate::memory_cache::MemoryCacheError),
 
     #[error(transparent)]
+    Reqwest(#[from] reqwest::Error),
+
+    #[error(transparent)]
     #[allow(clippy::enum_variant_names)]
     MatrixSdkError(#[from] matrix_sdk::Error),
 
@@ -194,6 +197,7 @@ impl From<Error> for ChatError {
             Error::InternalError(err) => chat_err!(Unknown, err),
             Error::MediaError(err) => err.into(),
             Error::MemoryCacheError(err) => err.into(),
+            Error::Reqwest(err) => chat_err!(Unknown, err),
             Error::MatrixSdkError(err) => convert_matrix_sdk_error(&err),
             Error::MatrixSdkClientBuildError(err) => convert_client_build_error(err),
             Error::MatrixSdkHttpError(err) => convert_http_error(&err),

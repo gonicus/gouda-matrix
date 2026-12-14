@@ -322,3 +322,57 @@ pub async fn fetch_user_on_call(client: &Client, user_id: &UserId) -> Result<boo
 
     Ok(matches!(field, ProfileFieldValue::Call(_)))
 }
+
+use std::collections::BTreeMap;
+use serde::Deserialize;
+use serde_json::{json, Value};
+
+#[derive(Deserialize)]
+struct ProfileSync {
+    next_batch: String,
+    #[serde(rename = "org.matrix.msc4429.users", default)]
+    users: BTreeMap<OwnedUserId, UserEntry>,
+}
+
+#[derive(Deserialize)]
+struct UserEntry {
+    profile_updates: Option<BTreeMap<String, Value>>,
+}
+
+async fn profile_sync_loop(client: matrix_sdk::Client) -> Result<()> {
+    let filter = json!({
+        "presence": { "types": [] },
+        "account_data": { "types": [] },
+        "room": { "rooms": [], "account_data": { "types": [] } },
+        "org.matrix.msc4429.profile_fields": { "ids": ["m.status", "m.call", "displayname", "avatar_url"] }
+    })
+    .to_string();
+
+    let http = reqwest::Client::new();
+    let url = client.homeserver().join("_matrix/client/v3/sync").map_err(|_| Error::internal("Unable to join sync url"))?;
+    let mut since: Option<String> = None;
+
+    loop {
+        let mut req = http
+            .get(url.clone())
+            .bearer_auth(client.access_token().unwrap_or_default())
+            .query(&[("filter", filter.as_str()), ("timeout", "30000")]);
+        if let Some(s) = &since {
+            req = req.query(&[("since", s)]);
+        }
+        let resp: ProfileSync = req.send().await?.error_for_status()?.json().await?;
+
+        for (user_id, entry) in resp.users {
+            match entry.profile_updates {
+                None => { /* user droppen */ }
+                Some(fields) => {
+                    for (field, value) in fields {
+                        if value.is_null() { /* Feld entfernt */ } else { /* setzen */ }
+                    }
+                }
+            }
+        }
+
+        since = Some(resp.next_batch);
+    }
+}
