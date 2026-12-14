@@ -364,10 +364,11 @@ pub async fn profile_sync_loop(client: matrix_sdk::Client) -> Result<()> {
 
         for (user_id, entry) in resp.users {
             match entry.profile_updates {
-                None => { /* drop user */ }
+                None => { log::debug!("DROPPING_USER: {user_id:?}") }
                 Some(fields) => {
                     for (field, value) in fields {
-                        if value.is_null() { /* remove field */ } else { /* set field */ }
+                        log::debug!("FIELD: {field:?}, VALUE: {value:?}");
+                        // if value.is_null() { /* remove field */ } else { /* set field */ }
                     }
                 }
             }
