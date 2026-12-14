@@ -339,7 +339,7 @@ struct UserEntry {
     profile_updates: Option<BTreeMap<String, Value>>,
 }
 
-async fn profile_sync_loop(client: matrix_sdk::Client) -> Result<()> {
+pub async fn profile_sync_loop(client: matrix_sdk::Client) -> Result<()> {
     let filter = json!({
         "presence": { "types": [] },
         "account_data": { "types": [] },
@@ -364,10 +364,10 @@ async fn profile_sync_loop(client: matrix_sdk::Client) -> Result<()> {
 
         for (user_id, entry) in resp.users {
             match entry.profile_updates {
-                None => { /* user droppen */ }
+                None => { /* drop user */ }
                 Some(fields) => {
                     for (field, value) in fields {
-                        if value.is_null() { /* Feld entfernt */ } else { /* setzen */ }
+                        if value.is_null() { /* remove field */ } else { /* set field */ }
                     }
                 }
             }

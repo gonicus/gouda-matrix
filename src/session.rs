@@ -17,7 +17,7 @@ use tokio::task::JoinHandle;
 
 use crate::bridge::TryIntoMatrix;
 use crate::client::SessionContext;
-use crate::crypto;
+use crate::{crypto, user};
 use crate::error::{self, Error, Result};
 use crate::notifications::NotificationManager;
 
@@ -159,6 +159,10 @@ impl SyncProcess {
             self.request_ctx
                 .send_event(ResponseContent::UserChangeEvent(proto))
                 .await;
+        }
+
+        if let Err(err) = user::profile_sync_loop(client.clone()).await {
+            log::error!("Unable to start profile sync loop: {err}");
         }
     }
 
