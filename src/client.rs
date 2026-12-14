@@ -1366,9 +1366,11 @@ impl MatrixClientInner {
 
         // Update status message
         if let Some(message) = status_message {
-            user::set_user_status_message(client, message).await?;
-        } else {
-            user::remove_user_status_message(client).await?;
+            if message.is_empty() {
+                user::set_user_status_message(client, message).await?;
+            } else {
+                user::remove_user_status_message(client).await?;
+            }
         }
 
         // TODO: Cache the on call status and only remove if when it has been set.
