@@ -344,7 +344,7 @@ pub async fn profile_sync_loop(client: matrix_sdk::Client) -> Result<()> {
         "presence": { "types": [] },
         "account_data": { "types": [] },
         "room": { "rooms": [], "account_data": { "types": [] } },
-        "org.matrix.msc4429.profile_fields": { "ids": ["m.status", "m.call", "displayname", "avatar_url"] }
+        "org.matrix.msc4429.profile_fields": { "ids": ["org.matrix.msc4426.status", "org.matrix.msc4426.call", "displayname", "avatar_url"] }
     })
     .to_string();
 
@@ -352,28 +352,32 @@ pub async fn profile_sync_loop(client: matrix_sdk::Client) -> Result<()> {
     let url = client.homeserver().join("_matrix/client/v3/sync").map_err(|_| Error::internal("Unable to join sync url"))?;
     let mut since: Option<String> = None;
 
-    loop {
-        let mut req = http
-            .get(url.clone())
-            .bearer_auth(client.access_token().unwrap_or_default())
-            .query(&[("filter", filter.as_str()), ("timeout", "30000")]);
-        if let Some(s) = &since {
-            req = req.query(&[("since", s)]);
-        }
-        let resp: ProfileSync = req.send().await?.error_for_status()?.json().await?;
+    tokio::spawn(async move {
+        loop {
+            let mut req = http
+                .get(url.clone())
+                .bearer_auth(client.access_token().unwrap_or_default())
+                .query(&[("filter", filter.as_str()), ("timeout", "30000")]);
+            if let Some(s) = &since {
+                req = req.query(&[("since", s)]);
+            }
+            let resp: ProfileSync = req.send().await.expect("ERROR_PROFILE_SYNC").error_for_status().expect("ERROR_FOR_STATUS").json().await.expect("ERROR");
 
-        for (user_id, entry) in resp.users {
-            match entry.profile_updates {
-                None => { log::debug!("DROPPING_USER: {user_id:?}") }
-                Some(fields) => {
-                    for (field, value) in fields {
-                        log::debug!("FIELD: {field:?}, VALUE: {value:?}");
-                        // if value.is_null() { /* remove field */ } else { /* set field */ }
+            for (user_id, entry) in resp.users {
+                match entry.profile_updates {
+                    None => { log::debug!("DROPPING_USER: {user_id:?}") }
+                    Some(fields) => {
+                        for (field, value) in fields {
+                            log::debug!("FIELD: {field:?}, VALUE: {value:?}");
+                            // if value.is_null() { /* remove field */ } else { /* set field */ }
+                        }
                     }
                 }
             }
-        }
 
-        since = Some(resp.next_batch);
-    }
+            since = Some(resp.next_batch);
+        }
+    });
+
+    Ok(())
 }
