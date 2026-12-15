@@ -1366,7 +1366,7 @@ impl MatrixClientInner {
 
         // Update status message
         if let Some(message) = status_message {
-            if message.is_empty() {
+            if !message.is_empty() {
                 user::set_user_status_message(client, message).await?;
             } else {
                 user::remove_user_status_message(client).await?;
