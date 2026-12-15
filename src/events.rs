@@ -1276,14 +1276,9 @@ impl EventExecutor {
         let user_id = event.sender.to_string();
         let presence = event.content.presence.into_chat();
 
-        let status_message = user::fetch_user_status_message(&self.client, &event.sender)
-            .await
-            .inspect_err(|err| log::error!("Error fetching user status message: {err}"))
-            .unwrap_or_default();
-
         let user_status = UserStatus {
             state: presence.into(),
-            status_message,
+            status_message: None,
         };
 
         let change = UserChange::new().status(user_status.clone());
