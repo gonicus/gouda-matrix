@@ -622,6 +622,10 @@ impl EventExecutor {
         if count > EVENT_EXECUTOR_LAGGING_WARNING {
             log::warn!("Event executor is lagging behind. Queued actions: {count}",)
         }
+
+        if count == 0 {
+            log::debug!("Starting processing last queued event");
+        }
     }
 
     async fn exec_action(&mut self, action: Action) {
