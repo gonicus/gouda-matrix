@@ -129,12 +129,14 @@ pub async fn fetch_avatar_uri(
 
     let field = match result {
         Ok(field) => field,
-        Err(err) => if is_profile_field_not_found_err(&err) {
-            log::debug!("Profile field was not found");
-            return Ok(None);
-        } else {
-            log::error!("Error retrieving avatar uri profile field: {err}");
-            return Err(err.into());
+        Err(err) => {
+            if is_profile_field_not_found_err(&err) {
+                log::debug!("Profile field was not found");
+                return Ok(None);
+            } else {
+                log::error!("Error retrieving avatar uri profile field: {err}");
+                return Err(err.into());
+            }
         }
     };
 
@@ -244,12 +246,14 @@ pub async fn fetch_user_status_message(
 
     let field = match result {
         Ok(field) => field,
-        Err(err) => if is_profile_field_not_found_err(&err) {
-            log::debug!("Profile field was not found");
-            return Ok(None);
-        } else {
-            log::error!("Error receiving status message for {user_id}: {err}");
-            return Err(err.into());
+        Err(err) => {
+            if is_profile_field_not_found_err(&err) {
+                log::debug!("Profile field was not found");
+                return Ok(None);
+            } else {
+                log::error!("Error receiving status message for {user_id}: {err}");
+                return Err(err.into());
+            }
         }
     };
 
@@ -306,12 +310,14 @@ pub async fn fetch_user_on_call(client: &Client, user_id: &UserId) -> Result<boo
 
     let field = match result {
         Ok(field) => field,
-        Err(err) => if is_profile_field_not_found_err(&err) {
-            log::debug!("Profile field was not found");
-            return Ok(false);
-        } else {
-            log::error!("Error fetching OnCall field for user {user_id}: {err}");
-            return Err(err.into());
+        Err(err) => {
+            if is_profile_field_not_found_err(&err) {
+                log::debug!("Profile field was not found");
+                return Ok(false);
+            } else {
+                log::error!("Error fetching OnCall field for user {user_id}: {err}");
+                return Err(err.into());
+            }
         }
     };
 
@@ -321,63 +327,4 @@ pub async fn fetch_user_on_call(client: &Client, user_id: &UserId) -> Result<boo
     };
 
     Ok(matches!(field, ProfileFieldValue::Call(_)))
-}
-
-use std::collections::BTreeMap;
-use serde::Deserialize;
-use serde_json::{json, Value};
-
-#[derive(Deserialize)]
-struct ProfileSync {
-    next_batch: String,
-    #[serde(rename = "org.matrix.msc4429.users", default)]
-    users: BTreeMap<OwnedUserId, UserEntry>,
-}
-
-#[derive(Deserialize)]
-struct UserEntry {
-    profile_updates: Option<BTreeMap<String, Value>>,
-}
-
-pub async fn profile_sync_loop(client: matrix_sdk::Client) -> Result<()> {
-    let filter = json!({
-        "presence": { "types": [] },
-        "account_data": { "types": [] },
-        "room": { "rooms": [], "account_data": { "types": [] } },
-        "org.matrix.msc4429.profile_fields": { "ids": ["org.matrix.msc4426.status", "org.matrix.msc4426.call", "displayname", "avatar_url"] }
-    })
-    .to_string();
-
-    let http = reqwest::Client::new();
-    let url = client.homeserver().join("_matrix/client/v3/sync").map_err(|_| Error::internal("Unable to join sync url"))?;
-    let mut since: Option<String> = None;
-
-    tokio::spawn(async move {
-        loop {
-            let mut req = http
-                .get(url.clone())
-                .bearer_auth(client.access_token().unwrap_or_default())
-                .query(&[("filter", filter.as_str()), ("timeout", "30000")]);
-            if let Some(s) = &since {
-                req = req.query(&[("since", s)]);
-            }
-            let resp: ProfileSync = req.send().await.expect("ERROR_PROFILE_SYNC").error_for_status().expect("ERROR_FOR_STATUS").json().await.expect("ERROR");
-
-            for (user_id, entry) in resp.users {
-                match entry.profile_updates {
-                    None => { log::debug!("DROPPING_USER: {user_id:?}") }
-                    Some(fields) => {
-                        for (field, value) in fields {
-                            log::debug!("FIELD: {field:?}, VALUE: {value:?}");
-                            // if value.is_null() { /* remove field */ } else { /* set field */ }
-                        }
-                    }
-                }
-            }
-
-            since = Some(resp.next_batch);
-        }
-    });
-
-    Ok(())
 }

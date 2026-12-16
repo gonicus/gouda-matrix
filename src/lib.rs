@@ -11,6 +11,7 @@ mod memory_cache;
 mod messages;
 mod notifications;
 mod polls;
+mod profile_sync;
 mod proto_cache;
 mod rooms;
 mod sas;

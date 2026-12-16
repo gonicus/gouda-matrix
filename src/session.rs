@@ -17,9 +17,9 @@ use tokio::task::JoinHandle;
 
 use crate::bridge::TryIntoMatrix;
 use crate::client::SessionContext;
-use crate::{crypto, user};
 use crate::error::{self, Error, Result};
 use crate::notifications::NotificationManager;
+use crate::{crypto, user};
 
 /// How long to wait before attempting the next sync if the previous sync failed
 /// due to a network error.
@@ -151,17 +151,7 @@ impl SyncProcess {
             return;
         };
 
-        if let Some(status) = proto_cache.user_status() {
-            let proto = builder::UserChangeEventBuilder::new(user_id.to_string())
-                .change_status(status)
-                .to_proto();
-
-            self.request_ctx
-                .send_event(ResponseContent::UserChangeEvent(proto))
-                .await;
-        }
-
-        if let Err(err) = user::profile_sync_loop(client.clone()).await {
+        if let Err(err) = crate::profile_sync::start_profile_sync_loop(client.clone()).await {
             log::error!("Unable to start profile sync loop: {err}");
         }
     }
