@@ -103,16 +103,15 @@ async fn process_sync_response(resp: ProfileSync) {
     log::debug!("Processing profile sync response");
 
     for (user_id, entry) in resp.users {
-        match entry.profile_updates {
-            None => {
-                log::debug!("DROPPING_USER: {user_id:?}")
-            }
-            Some(fields) => {
-                for (field, value) in fields {
-                    log::debug!("FIELD: {field:?}, VALUE: {value:?}");
-                    // if value.is_null() { /* remove field */ } else { /* set field */ }
-                }
-            }
+        let Some(fields) = entry.profile_updates else {
+            log::trace!("User {user_id} is no longer being tracked");
+            continue;
+        };
+
+        log::trace!("User {user_id} profile updates: {fields:?}");
+
+        for (field, value) in fields {
+            log::debug!("FIELD: {field:?}, VALUE: {value:?}");
         }
     }
 }
