@@ -1,4 +1,5 @@
-use std::{collections::BTreeMap, time::Duration};
+use std::collections::BTreeMap;
+use std::time::Duration;
 
 use ruma_common::OwnedUserId;
 use serde::Deserialize;
@@ -76,15 +77,15 @@ pub async fn start_profile_sync_loop(client: matrix_sdk::Client) -> Result<()> {
 }
 
 async fn send_request(req: reqwest::RequestBuilder) -> Result<ProfileSync> {
-    let resp: ProfileSync = req
+    let result = req
         .send()
         .await
-        .expect("ERROR_PROFILE_SYNC")
-        .error_for_status()
-        .expect("ERROR_FOR_STATUS")
+        .inspect_err(|err| log::error!("Error sending profile sync request: {err}"))?;
+
+    let resp: ProfileSync = result
         .json()
         .await
-        .expect("ERROR");
+        .inspect_err(|err| log::error!("Error deserializing profile sync response: {err}"))?;
 
     Ok(resp)
 }
