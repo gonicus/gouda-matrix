@@ -1,7 +1,7 @@
 - type: git
   url: https://github.com/gonicus/gouda-core-rs
-  commit: 442206ace0178ff5c0f6f4eff5ce7fca7efe5d0f
-  dest: flatpak-cargo/git/gouda-core-rs-442206a
+  commit: 68e7b8cd55228316cd00b978a705550394b96499
+  dest: flatpak-cargo/git/gouda-core-rs-68e7b8c
 - type: archive
   archive-type: tar-gzip
   url: https://static.crates.io/crates/accessory/accessory-2.1.1.crate
@@ -1484,13 +1484,13 @@
   dest-filename: .cargo-checksum.json
 - type: shell
   commands:
-  - cp -r --reflink=auto "flatpak-cargo/git/gouda-core-rs-442206a/gouda_core" "cargo/vendor/gouda_core"
+  - cp -r --reflink=auto "flatpak-cargo/git/gouda-core-rs-68e7b8c/gouda_core" "cargo/vendor/gouda_core"
 - type: inline
   contents: '[package]
 
     name = "gouda_core"
 
-    version = "0.17.0"
+    version = "0.18.0"
 
     edition = "2021"
 
@@ -1574,13 +1574,13 @@
   dest-filename: .cargo-checksum.json
 - type: shell
   commands:
-  - cp -r --reflink=auto "flatpak-cargo/git/gouda-core-rs-442206a/gouda_proto" "cargo/vendor/gouda_proto"
+  - cp -r --reflink=auto "flatpak-cargo/git/gouda-core-rs-68e7b8c/gouda_proto" "cargo/vendor/gouda_proto"
 - type: inline
   contents: '[package]
 
     name = "gouda_proto"
 
-    version = "0.17.0"
+    version = "0.18.0"
 
     edition = "2021"
 
@@ -5153,7 +5153,7 @@
 
     replace-with = "vendored-sources"
 
-    tag = "v0.17.0"
+    tag = "v0.18.0"
 
     '
   dest: cargo
