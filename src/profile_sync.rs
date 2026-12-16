@@ -141,7 +141,7 @@ impl ProfileSyncManager {
     }
 
     async fn build_and_send_event(&self, user_id: OwnedUserId, fields: BTreeMap<String, Value>) {
-        let mut builder = UserChangeEventBuilder::new(user_id);
+        let mut builder = UserChangeEventBuilder::new(user_id.clone());
 
         for (field, value) in fields {
             log::trace!("Processing user profile field: {field}, {value}");
@@ -169,13 +169,7 @@ impl ProfileSyncManager {
                 MATRIX_ID_CALL => {
                     let state: PresenceState = match value {
                         Value::Null => PresenceState::Online,
-                        value => {
-                            let Ok(_) = self.parse_call_value(value) else {
-                                continue;
-                            };
-
-                            PresenceState::OnCall
-                        }
+                        _ => PresenceState::OnCall,
                     };
 
                     let status = UserStatus {
@@ -189,6 +183,13 @@ impl ProfileSyncManager {
             }
         }
 
+        log::trace!("Sending user change event: {builder:?}");
+
+        // TODO: Check if this works??
+        if builder == UserChangeEventBuilder::new(user_id) {
+            return;
+        }
+
         self.ctx.send_event(ResponseContent::UserChangeEvent(builder.to_proto())).await;
     }
 
@@ -199,14 +200,5 @@ impl ProfileSyncManager {
         };
 
         todo!("Parse status value")
-    }
-
-    fn parse_call_value(&self, value: Value) -> Result<CallProfileField> {
-        let Value::Object(obj) = value else {
-            log::error!("Unexpected value for profile field {MATRIX_ID_CALL:?}");
-            return Err(Error::internal("Unexpected profile field value"));
-        };
-
-        todo!("Parse call value")
     }
 }
