@@ -2,7 +2,11 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use gouda_core::RequestContext;
+use gouda_proto::chat::{PresenceState, UserStatus};
+use gouda_proto::chat::builder::UserChangeEventBuilder;
+use gouda_proto::chat::response_container::Content as ResponseContent;
 use ruma_common::OwnedUserId;
+use ruma_common::profile::{CallProfileField, ProfileFieldValue, StatusProfileField};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -126,11 +130,83 @@ impl ProfileSyncManager {
                 continue;
             };
 
+            if fields.is_empty() {
+                continue;
+            }
+
             log::trace!("User {user_id} profile updates: {fields:?}");
 
-            for (field, value) in fields {
-                log::debug!("FIELD: {field:?}, VALUE: {value:?}");
+            self.build_and_send_event(user_id, fields).await;
+        }
+    }
+
+    async fn build_and_send_event(&self, user_id: OwnedUserId, fields: BTreeMap<String, Value>) {
+        let mut builder = UserChangeEventBuilder::new(user_id);
+
+        for (field, value) in fields {
+            log::trace!("Processing user profile field: {field}, {value}");
+
+            match field.as_str() {
+                MATRIX_ID_STATUS => {
+                    let status_message: Option<String> = match value {
+                        Value::Null => Some(String::new()),
+                        value => {
+                            let Ok(value) = self.parse_status_value(value) else {
+                                continue;
+                            };
+
+                            Some(format!("{} {}", value.emoji, value.text))
+                        }
+                    };
+
+                    let status = UserStatus {
+                        state: PresenceState::Online.into(),
+                        status_message,
+                    };
+
+                    builder = builder.change_status(status);
+                },
+                MATRIX_ID_CALL => {
+                    let state: PresenceState = match value {
+                        Value::Null => PresenceState::Online,
+                        value => {
+                            let Ok(_) = self.parse_call_value(value) else {
+                                continue;
+                            };
+
+                            PresenceState::OnCall
+                        }
+                    };
+
+                    let status = UserStatus {
+                        state: state.into(),
+                        status_message: None,
+                    };
+
+                    builder = builder.change_status(status);
+                },
+                _ => (),
             }
         }
+
+        self.ctx.send_event(ResponseContent::UserChangeEvent(builder.to_proto())).await;
+    }
+
+    fn parse_status_value(&self, value: Value) -> Result<StatusProfileField> {
+        let Value::Object(obj) = value else {
+            log::error!("Unexpected value for profile field {MATRIX_ID_STATUS:?}");
+            return Err(Error::internal("Unexpected profile field value"));
+        };
+
+        todo!("Parse status value")
+    }
+
+    fn parse_call_value(&self, value: Value) -> Result<CallProfileField> {
+        let Value::Object(obj) = value else {
+            log::error!("Unexpected value for profile field {MATRIX_ID_CALL:?}");
+            return Err(Error::internal("Unexpected profile field value"));
+        };
+
+        todo!("Parse call value")
     }
 }
