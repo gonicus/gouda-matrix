@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
+use gouda_core::RequestContext;
 use ruma_common::OwnedUserId;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -33,16 +34,17 @@ struct UserEntry {
 
 #[derive(Clone)]
 pub struct ProfileSyncManager {
+    ctx: RequestContext,
     client: matrix_sdk::Client,
 }
 
 impl ProfileSyncManager {
-    pub fn new(client: matrix_sdk::Client) -> Self {
-        Self { client }
+    pub fn new(ctx: RequestContext, client: matrix_sdk::Client) -> Self {
+        Self { ctx, client }
     }
 
-    pub fn from_session(ctx: &SessionContext) -> Self {
-        Self::new(ctx.client.clone())
+    pub fn from_session(ctx: RequestContext, session: &SessionContext) -> Self {
+        Self::new(ctx, session.client.clone())
     }
 
     pub async fn start_profile_sync_loop(self) -> Result<()> {

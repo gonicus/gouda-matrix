@@ -139,7 +139,7 @@ impl SyncProcess {
 
     /// Executes all actions required after the initial sync.
     async fn exec_initial_actions(&self) {
-        let manager = ProfileSyncManager::from_session(&self.session_ctx);
+        let manager = ProfileSyncManager::from_session(self.request_ctx.clone(), &self.session_ctx);
 
         if let Err(err) = manager.start_profile_sync_loop().await {
             log::error!("Unable to start profile sync loop: {err}");
