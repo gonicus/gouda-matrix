@@ -31,6 +31,8 @@ struct UserEntry {
 }
 
 pub async fn start_profile_sync_loop(client: matrix_sdk::Client) -> Result<()> {
+    log::info!("Starting profile sync loop");
+
     let filter = json!({
         MATRIX_ID_PROFILE_FIELDS: { "ids": [
             MATRIX_ID_STATUS,
@@ -51,6 +53,8 @@ pub async fn start_profile_sync_loop(client: matrix_sdk::Client) -> Result<()> {
 
     tokio::spawn(async move {
         loop {
+            log::debug!("Starting profile sync");
+
             let mut req = http
                 .get(url.clone())
                 .bearer_auth(client.access_token().unwrap_or_default())
@@ -68,9 +72,9 @@ pub async fn start_profile_sync_loop(client: matrix_sdk::Client) -> Result<()> {
                 break;
             };
 
-            since = Some(resp.next_batch.clone());
+            log::trace!("Received profile sync response: {resp:?}");
 
-            log::debug!("RESPONSE: {resp:?}");
+            since = Some(resp.next_batch.clone());
 
             process_sync_response(resp).await;
 
@@ -96,6 +100,8 @@ async fn send_request(req: reqwest::RequestBuilder) -> Result<ProfileSync> {
 }
 
 async fn process_sync_response(resp: ProfileSync) {
+    log::debug!("Processing profile sync response");
+
     for (user_id, entry) in resp.users {
         match entry.profile_updates {
             None => {
