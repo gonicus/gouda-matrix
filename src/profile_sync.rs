@@ -32,7 +32,12 @@ struct UserEntry {
 
 pub async fn start_profile_sync_loop(client: matrix_sdk::Client) -> Result<()> {
     let filter = json!({
-        MATRIX_ID_PROFILE_FIELDS: { "ids": [MATRIX_ID_STATUS, MATRIX_ID_CALL, MATRIX_ID_DISPLAY_NAME, MATRIX_ID_AVATAR_URL] }
+        MATRIX_ID_PROFILE_FIELDS: { "ids": [
+            MATRIX_ID_STATUS,
+            MATRIX_ID_CALL,
+            MATRIX_ID_DISPLAY_NAME,
+            MATRIX_ID_AVATAR_URL
+        ] }
     })
     .to_string();
 

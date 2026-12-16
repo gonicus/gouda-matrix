@@ -50,7 +50,7 @@ use crate::bridge::{IntoChat, TryIntoChat};
 use crate::media::MediaManager;
 use crate::memory_cache::{MemoryCache, ReactionMetadata};
 use crate::rooms::{RoomsManager, SyncConferenceStateEvent};
-use crate::{messages, polls, rooms, unwrap_or_log_return, user, utils};
+use crate::{messages, polls, rooms, unwrap_or_log_return, utils};
 
 /// How many events are queued at most at the same time.
 const EVENT_CHANNEL_CAPACITY: usize = 100;
