@@ -144,24 +144,26 @@ impl ProfileSyncManager {
         let mut builder = UserChangeEventBuilder::new(user_id.clone());
 
         for (field, value) in fields {
-            log::trace!("Processing user profile field: {field}, {value}");
+            log::trace!("Processing user {user_id} profile field: {field}, {value}");
 
             match field.as_str() {
                 MATRIX_ID_STATUS => {
-                    let status_message: Option<String> = match value {
-                        Value::Null => Some(String::new()),
+                    let status_message: String = match value {
+                        Value::Null => String::new(),
                         value => {
                             let Ok(value) = self.parse_status_value(value) else {
                                 continue;
                             };
 
-                            Some(format!("{} {}", value.emoji, value.text))
+                            format!("{} {}", value.emoji, value.text)
                         }
                     };
 
+                    log::debug!("New status message: '{status_message}'");
+
                     let status = UserStatus {
                         state: PresenceState::Online.into(),
-                        status_message,
+                        status_message: Some(status_message),
                     };
 
                     builder = builder.change_status(status);
@@ -171,6 +173,8 @@ impl ProfileSyncManager {
                         Value::Null => PresenceState::Online,
                         _ => PresenceState::OnCall,
                     };
+
+                    log::debug!("New presence state: '{state:?}'");
 
                     let status = UserStatus {
                         state: state.into(),
@@ -183,22 +187,23 @@ impl ProfileSyncManager {
             }
         }
 
-        log::trace!("Sending user change event: {builder:?}");
-
-        // TODO: Check if this works??
         if builder == UserChangeEventBuilder::new(user_id) {
+            log::debug!("Event builder does not contain any changes");
             return;
         }
 
-        self.ctx.send_event(ResponseContent::UserChangeEvent(builder.to_proto())).await;
+        let proto = builder.to_proto();
+
+        log::trace!("Sending user change event: {proto:?}");
+
+        self.ctx.send_event(ResponseContent::UserChangeEvent(proto)).await;
     }
 
     fn parse_status_value(&self, value: Value) -> Result<StatusProfileField> {
-        let Value::Object(obj) = value else {
-            log::error!("Unexpected value for profile field {MATRIX_ID_STATUS:?}");
-            return Err(Error::internal("Unexpected profile field value"));
-        };
+        let field: StatusProfileField = serde_json::from_value(value)
+            .inspect_err(|err| log::error!("Error parsing status profile field: {err}"))
+            .map_err(|_| Error::internal("Error parsing status profile field"))?;
 
-        todo!("Parse status value")
+        Ok(field)
     }
 }
