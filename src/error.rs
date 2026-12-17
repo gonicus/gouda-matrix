@@ -294,7 +294,7 @@ pub fn is_matrix_404_err(err: &matrix_sdk::Error) -> bool {
         return false;
     };
 
-    is_http_404(&*err)
+    is_http_404(err)
 }
 
 fn is_http_404(http_err: &matrix_sdk::HttpError) -> bool {
@@ -304,7 +304,7 @@ fn is_http_404(http_err: &matrix_sdk::HttpError) -> bool {
 
     match http_err {
         matrix_sdk::HttpError::Reqwest(e) => e.status().is_some_and(|s| s.as_u16() == 404),
-        matrix_sdk::HttpError::Cached(inner) => is_http_404(&**inner),
+        matrix_sdk::HttpError::Cached(inner) => is_http_404(inner),
         _ => false,
     }
 }

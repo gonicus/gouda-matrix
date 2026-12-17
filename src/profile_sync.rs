@@ -2,11 +2,11 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use gouda_core::RequestContext;
-use gouda_proto::chat::{PresenceState, UserStatus};
 use gouda_proto::chat::builder::UserChangeEventBuilder;
 use gouda_proto::chat::response_container::Content as ResponseContent;
+use gouda_proto::chat::{PresenceState, UserStatus};
 use ruma_common::OwnedUserId;
-use ruma_common::profile::{CallProfileField, ProfileFieldValue, StatusProfileField};
+use ruma_common::profile::StatusProfileField;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -167,7 +167,7 @@ impl ProfileSyncManager {
                     };
 
                     builder = builder.change_status(status);
-                },
+                }
                 MATRIX_ID_CALL => {
                     let state: PresenceState = match value {
                         Value::Null => PresenceState::Online,
@@ -182,7 +182,7 @@ impl ProfileSyncManager {
                     };
 
                     builder = builder.change_status(status);
-                },
+                }
                 _ => (),
             }
         }
@@ -196,7 +196,9 @@ impl ProfileSyncManager {
 
         log::trace!("Sending user change event: {proto:?}");
 
-        self.ctx.send_event(ResponseContent::UserChangeEvent(proto)).await;
+        self.ctx
+            .send_event(ResponseContent::UserChangeEvent(proto))
+            .await;
     }
 
     fn parse_status_value(&self, value: Value) -> Result<StatusProfileField> {

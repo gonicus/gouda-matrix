@@ -155,13 +155,7 @@ pub async fn fetch_avatar_uri(
 }
 
 fn is_profile_field_not_found_err(err: &matrix_sdk::Error) -> bool {
-    if error::is_matrix_404_err(err) {
-        true
-    } else if err.to_string().contains("invalid type: null") {
-        true
-    } else {
-        false
-    }
+    error::is_matrix_404_err(err) || err.to_string().contains("invalid type: null")
 }
 
 pub async fn fetch_status(client: &Client, user_id: &UserId) -> Result<UserStatus> {
@@ -204,7 +198,7 @@ pub async fn set_user_status_message(client: &Client, status_message: String) ->
 
     use ruma_common::profile::{ProfileFieldValue, StatusProfileField};
 
-    let mut iter = status_message.chars().into_iter();
+    let mut iter = status_message.chars();
 
     let emoji = iter.next().unwrap_or_default().to_string();
     let message: String = iter.collect();
