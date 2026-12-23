@@ -25,11 +25,12 @@ futures-util = "0.3"
 async-trait = "0.1"
 
 url = "2.5.7"
+reqwest = { version = "0.13.5", features = [ "query", "json" ] }
 
 js_int = "0.2.2"
 
 matrix-sdk = { version = "0.20.0", features = [
- "sso-login", "markdown", "bundled-sqlite"
+ "sso-login", "markdown", "bundled-sqlite", "unstable-msc4426"
 ] }
 matrix-sdk-crypto = { version = "0.20.0", default-features = false }
 ruma-common = "0.21"
