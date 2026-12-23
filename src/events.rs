@@ -1091,11 +1091,15 @@ impl EventExecutor {
             builder = builder.change_avatar_path(path.unwrap_or_default());
         }
 
+        if builder.is_empty() {
+            log::debug!("Event builder does not contain any changes");
+            return;
+        }
+
         self.track_user_change(user_id, change);
 
-        let proto = builder.to_proto();
         self.ctx
-            .send_event(ResponseContent::UserChangeEvent(proto))
+            .send_event(ResponseContent::UserChangeEvent(builder.to_proto()))
             .await;
     }
 
