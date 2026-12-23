@@ -622,6 +622,10 @@ impl EventExecutor {
         if count > EVENT_EXECUTOR_LAGGING_WARNING {
             log::warn!("Event executor is lagging behind. Queued actions: {count}",)
         }
+
+        if count == 0 {
+            log::debug!("Starting processing last queued event");
+        }
     }
 
     async fn exec_action(&mut self, action: Action) {
@@ -1278,7 +1282,7 @@ impl EventExecutor {
 
         let user_status = UserStatus {
             state: presence.into(),
-            status_message: event.content.status_msg,
+            status_message: None,
         };
 
         let change = UserChange::new().status(user_status.clone());

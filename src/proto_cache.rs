@@ -114,10 +114,10 @@ impl ProtoCache {
             .flatten()
     }
 
-    pub fn set_user_status(&self, user_status: UserStatus) {
+    pub fn set_user_status(&self, user_id: impl AsRef<str>, user_status: UserStatus) {
         log::debug!("Caching user status: {user_status:?}");
 
-        if let Err(err) = self.inner.set_user_status(user_status) {
+        if let Err(err) = self.inner.set_user_status(user_id.as_ref(), user_status) {
             log::error!("Error caching user status: {err}");
         }
     }
@@ -332,8 +332,14 @@ impl ProtoCacheInner {
         Ok(self.info.lock()?.user_status.clone())
     }
 
-    pub fn set_user_status(&self, user_status: UserStatus) -> Result<()> {
-        self.info.lock()?.user_status = Some(user_status);
+    pub fn set_user_status(&self, user_id: &str, user_status: UserStatus) -> Result<()> {
+        self.info.lock()?.user_status = Some(user_status.clone());
+
+        if let Some(mut user) = self.get_user(user_id)? {
+            user.status = Some(user_status);
+            self.cache_user(user)?;
+        }
+
         Ok(())
     }
 
@@ -588,7 +594,7 @@ mod tests {
             .set_sync_token(expected_sync_token.clone().unwrap())
             .unwrap();
         cache_inner
-            .set_user_status(expected_user_status.clone().unwrap())
+            .set_user_status("", expected_user_status.clone().unwrap())
             .unwrap();
         cache_inner.cache_user(expected_user.clone()).unwrap();
 
@@ -671,7 +677,7 @@ mod tests {
             status_message: Some("msg".to_owned()),
         };
 
-        cache.set_user_status(status.clone());
+        cache.set_user_status("", status.clone());
 
         assert_eq!(cache.user_status(), Some(status));
     }
